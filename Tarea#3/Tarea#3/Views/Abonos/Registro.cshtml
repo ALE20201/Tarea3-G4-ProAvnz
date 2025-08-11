@@ -1,0 +1,119 @@
+﻿@{
+    ViewBag.Title = "Registro";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<div class="container py-4">
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-light">
+            <h3 class="text-center m-0">Registro</h3>
+        </div>
+
+        <div class="card-body" >
+            @using (Html.BeginForm("Registro", "Abonos", FormMethod.Post, new { @class = "row g-4 justify-content-center" }))
+            {
+                @Html.AntiForgeryToken()
+
+                
+                <div class="col-12 col-md-10">
+                    <div class="row align-items-center">
+                        <label class="col-12 col-md-2 col-form-label text-md-end">Compra</label>
+
+                        <div class="col-12 col-md-6">
+                            @Html.ListBox("Id_Compra",
+                                (SelectList)ViewBag.Id_Compra,
+                                new { @class = "form-select", size = "6", id = "Id_Compra" })
+                        </div>
+
+                        <div class="col-12 col-md-2 mt-3 mt-md-0">
+                            <button type="button" id="btnConsultar" class="btn btn-secondary w-100">Consultar</button>
+                        </div>
+                    </div>
+                </div>
+
+                
+                <div class="col-12 col-md-10">
+                    <div class="row align-items-center">
+                        <label class="col-12 col-md-2 col-form-label text-md-end">Saldo Anterior</label>
+                        <div class="col-12 col-md-6">
+                            <input type="text" id="SaldoAnteriorTxt" class="form-control" readonly />
+                            <input type="hidden" id="SaldoAnterior" value="0" />
+                        </div>
+                    </div>
+                </div>
+
+                
+                <div class="col-12 col-md-10">
+                    <div class="row align-items-center">
+                        <label class="col-12 col-md-2 col-form-label text-md-end">Abono</label>
+                        <div class="col-12 col-md-6">
+                            @Html.TextBox("MontoAbono", null, new
+                            {
+                                @class = "form-control",
+                                placeholder = "0.00",
+                                inputmode = "decimal",
+                                pattern = @"^\d+([.,]\d{1,2})?$",
+                                id = "MontoAbono"
+                            })
+                        </div>
+                    </div>
+                </div>
+
+                
+                <div class="col-12 col-md-10">
+                    <button type="submit" class="btn btn-primary w-100 py-3 fs-5">Abonar</button>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@section scripts{
+    <script>
+$(function () {
+  // CONSULTAR saldo/descripcion de la compra seleccionada
+  $("#btnConsultar").on("click", function () {
+    const val = $("#Id_Compra").val();            // puede ser "12" o ["12","13"]
+    const id  = Array.isArray(val) ? val[0] : val; // toma el primero
+    if (!id) { alert("Seleccione una compra de la lista."); return; }
+
+    $.ajax({
+      url: "@Url.Action("GetSaldo","Abonos")",
+      type: "GET",
+      dataType: "json",
+      cache: false,
+      data: { id: id },
+      success: function (r) {
+        if (r && r.ok) {
+          $("#SaldoAnteriorTxt").val(parseFloat(r.saldo).toFixed(2));
+          $("#SaldoAnterior").val(r.saldo);
+          // Si quieres ver la descripción en algún lado, agrega un input y asígnalo:
+          // $("#Descripcion").val(r.descripcion);
+        } else {
+          alert(r.msg || "No fue posible obtener el saldo.");
+        }
+      },
+      error: function () { alert("Error al consultar el saldo."); }
+    });
+  });
+
+  // Normaliza coma→punto y valida antes de enviar
+  $("form").on("submit", function (e) {
+    const saldo = parseFloat($("#SaldoAnterior").val() || "0");
+    let abonoTxt = ($("#MontoAbono").val() || "").trim();
+
+    // reemplazo simple de coma por punto para el server
+    abonoTxt = abonoTxt.replace(",", ".");
+    $("#MontoAbono").val(abonoTxt);
+
+    const abono = parseFloat(abonoTxt || "0");
+    const idSel = $("#Id_Compra").val();
+    const id = Array.isArray(idSel) ? idSel[0] : idSel;
+
+    if (!id) { alert("Debe seleccionar una compra."); e.preventDefault(); return; }
+    if (isNaN(abono) || abono <= 0) { alert("El abono debe ser mayor a 0."); e.preventDefault(); return; }
+    if (abono > saldo) { alert("El abono no puede ser mayor al saldo anterior."); e.preventDefault(); return; }
+  });
+});
+    </script>
+}
